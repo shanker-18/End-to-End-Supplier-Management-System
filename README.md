@@ -192,9 +192,9 @@ The chatbot provides a support layer for operational queries. Access depends on 
 
 This website is an end-to-end supplier management platform that connects procurement, supplier collaboration, invoice processing, delivery validation, payment proof verification, and support workflows in a single system.
 ## For login and use purpose
-Admin: 
+q. Admin: 
 user: manian.vjs@gmail.com
 Pass: Manian@18
-Supplier: 
+2. Supplier: 
 User: 2217011@nec.edu.in or vedanthamj@gmail.com
 Pass: Manian@18
