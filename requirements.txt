@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-multipart
+supabase
+postgrest
+httpx
+google-generativeai
+eval-type-backport
