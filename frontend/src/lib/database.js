@@ -205,6 +205,13 @@ const uploadPaymentProof = async ({ file, supplierUserId, invoiceNumber }) => {
   }
 };
 
+const verifyPaymentProof = async ({ paidAmount, accountNumber, ifscCode, paymentReference, file }) => {
+  if (!file) {
+    return { error: 'Upload the payment proof before confirming payment.' };
+  }
+  return { error: null };
+};
+
 const buildProfileContextMap = (tickets) => {
   const latestByUserId = new Map();
 
@@ -972,6 +979,7 @@ export const submitSupplierInvoice = async ({ requestTicket, supplierProfile, us
       ...fraudAssessment,
     };
 
+    console.log('📋 Creating support_tickets entry for invoice submission...', invoiceContext.invoice_number);
     const { data: ticketData, error: ticketError } = await supabase
       .from('support_tickets')
       .insert([
@@ -987,9 +995,13 @@ export const submitSupplierInvoice = async ({ requestTicket, supplierProfile, us
       .select();
 
     if (ticketError) {
+      console.error('❌ Support ticket creation failed:', ticketError);
       throw ticketError;
     }
+    console.log('✅ Support ticket created:', ticketData);
 
+    // IMPORTANT: Only use fields that exist in your Supabase invoices table
+    // Fields visible in schema: id, invoice_number, po_number, item_code, quantity, amount, created_at
     const invoiceInsertPayload = {
       supplier_id: invoiceContext.supplier_id,
       supplier_name: invoiceContext.supplier_name,
@@ -997,19 +1009,40 @@ export const submitSupplierInvoice = async ({ requestTicket, supplierProfile, us
       po_number: invoiceContext.po_number,
       item_code: invoiceContext.item_code,
       quantity: invoiceContext.quantity,
-      total_amount: invoiceContext.total_amount,
-      amount_due: invoiceContext.total_amount,
-      status: invoiceContext.status,
+      amount: invoiceContext.total_amount,
+      // Do NOT include other fields unless they exist in your Supabase schema
+      // If you need to store additional data, add columns to the invoices table first!
     };
 
     let invoiceError = null;
     try {
-      const response = await supabase.from('invoices').insert([invoiceInsertPayload]);
+      console.log('💾 Attempting to insert invoice into Supabase...', invoiceInsertPayload);
+      let response = await supabase.from('invoices').insert([invoiceInsertPayload]);
+      if (response.error && isMissingColumnError(response.error)) {
+        const fallbackPayload = {
+          supplier_id: invoiceContext.supplier_id,
+          invoice_number: invoiceContext.invoice_number,
+          po_number: invoiceContext.po_number,
+          item_code: invoiceContext.item_code,
+          quantity: invoiceContext.quantity,
+          amount: invoiceContext.total_amount,
+        };
+        console.warn('⚠️ Retrying invoice insert without optional supplier_name column.');
+        response = await supabase.from('invoices').insert([fallbackPayload]);
+      }
       invoiceError = response.error || null;
-      if (invoiceError && !isMissingColumnError(invoiceError)) {
-        throw invoiceError;
+      if (invoiceError) {
+        console.error('❌ Invoice insert error:', invoiceError);
+        if (!isMissingColumnError(invoiceError)) {
+          throw invoiceError;
+        }
+        // If it's a missing column error, log it but continue
+        console.warn('⚠️ Invoice table insert skipped (missing columns):', invoiceError.message);
+      } else {
+        console.log('✅ Invoice inserted successfully into Supabase!');
       }
     } catch (error) {
+      console.error('❌ Invoice submission catch block error:', error);
       if (!isMissingColumnError(error)) {
         throw error;
       }
@@ -1184,6 +1217,18 @@ export const paySupplierInvoice = async ({ invoice, supplierProfile, paymentDeta
 
     if (!paymentDetails?.paymentReference?.trim()) {
       throw new Error('Enter the payment reference before confirming payment.');
+    }
+
+    const proofVerification = await verifyPaymentProof({
+      paidAmount,
+      accountNumber: paymentDetails?.accountNumber,
+      ifscCode: paymentDetails?.ifscCode,
+      paymentReference: paymentDetails?.paymentReference?.trim(),
+      file: paymentDetails?.proofFile,
+    });
+
+    if (proofVerification.error) {
+      throw new Error(proofVerification.error);
     }
 
     const paymentProofUpload = await uploadPaymentProof({

@@ -33,6 +33,7 @@ const menuItems = [
 ];
 
 const defaultCategoryOptions = ["General", "Electrical", "Laptop", "Mobiles", "Cement", "Steel"];
+const OTHER_CATEGORY_OPTION = "Others";
 
 const initialFormState = {
   fullName: "",
@@ -360,6 +361,9 @@ function AuthScreen({ view, onViewChange, onSignIn, onSignUp }) {
       </section>
 
       <section className="auth-card">
+          <div className="auth-card-logo">
+            <img src="/VCT Logo White (Orange Vetra).png" alt="Vcreteck" className="brand-logo auth-logo" />
+          </div>
         <div className="tab-switch">
           <button type="button" className={view === "signin" ? "active" : ""} onClick={() => onViewChange("signin")}>
             Sign In
@@ -472,6 +476,9 @@ function AdminDashboard({ user, onLogout }) {
     <div className="dashboard-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
+          <div className="brand-header">
+            <img src="/VCT Logo White (Orange Vetra).png" alt="Vcreteck" className="brand-logo" />
+          </div>
           <p className="eyebrow">Admin Panel</p>
           <h2>Supplier Platform</h2>
           <p>Welcome, {getDisplayName(user)}.</p>
@@ -1148,7 +1155,7 @@ function PaymentsSection({ invoices, suppliers, onRefresh }) {
               </label>
               <label className="supplier-profile-form__wide">
                 <span>Upload Payment Proof</span>
-                <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={updatePaymentForm("proofFile")} />
+                <input type="file" onChange={updatePaymentForm("proofFile")} />
               </label>
             </div>
 
@@ -1557,6 +1564,9 @@ function SupplierDashboard({ user, onLogout }) {
     <div className="supplier-shell supplier-shell--premium">
       <header className="supplier-command">
         <div className="supplier-command__intro">
+          <div className="brand-header supplier-brand-header">
+            <img src="/VCT Logo White (Orange Vetra).png" alt="Vcreteck" className="brand-logo supplier-brand-logo" />
+          </div>
           <p className="panel-kicker">Supplier Workspace</p>
           <h1>Supplier invoice desk.</h1>
           <div className="supplier-command__highlights">
@@ -2005,6 +2015,7 @@ function RfpPage({ onBack, onSaved }) {
   const [productName, setProductName] = useState("");
   const [quantity, setQuantity] = useState("");
   const [category, setCategory] = useState("General");
+  const [customCategory, setCustomCategory] = useState("");
   const [description, setDescription] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -2029,14 +2040,18 @@ function RfpPage({ onBack, onSaved }) {
   }, []);
 
   const categoryOptions = useMemo(() => {
-    const currentCategories = requests.map((item) => item.category).filter(Boolean);
-    return Array.from(new Set([...defaultCategoryOptions, ...currentCategories]));
+    const currentCategories = requests
+      .map((item) => item.category)
+      .filter((value) => value && value !== OTHER_CATEGORY_OPTION);
+    return Array.from(new Set([...defaultCategoryOptions, ...currentCategories, OTHER_CATEGORY_OPTION]));
   }, [requests]);
 
   const handleSaveRfp = async (event) => {
     event.preventDefault();
 
-    if (!productName || !quantity || !category) {
+    const finalCategory = category === OTHER_CATEGORY_OPTION ? customCategory.trim() : category;
+
+    if (!productName || !quantity || !finalCategory) {
       setMessage("Fill in all required fields.");
       return;
     }
@@ -2048,7 +2063,7 @@ function RfpPage({ onBack, onSaved }) {
       title: productName,
       product_name: productName,
       quantity: Number(quantity),
-      category,
+      category: finalCategory,
       description,
       status: "open",
     });
@@ -2066,6 +2081,7 @@ function RfpPage({ onBack, onSaved }) {
       setProductName("");
       setQuantity("");
       setCategory("General");
+      setCustomCategory("");
       setDescription("");
       if (onSaved) {
         onSaved();
@@ -2109,6 +2125,20 @@ function RfpPage({ onBack, onSaved }) {
             ))}
           </select>
         </label>
+
+        {category === OTHER_CATEGORY_OPTION ? (
+          <label>
+            <span>Enter Category</span>
+            <input
+              type="text"
+              value={customCategory}
+              onChange={(event) => setCustomCategory(event.target.value)}
+              placeholder="Enter custom category"
+              required
+              disabled={loading}
+            />
+          </label>
+        ) : null}
 
         <label>
           <span>Quantity</span>

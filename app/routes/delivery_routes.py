@@ -3,8 +3,9 @@ import logging
 
 from app.db.supabase_client import SupabaseRepository, get_supabase_repository
 from app.core.exceptions import AppError
-from app.models.schemas import DeliveryUploadResponse, SupplierProofUploadResponse
+from app.models.schemas import DeliveryUploadResponse, PaymentProofVerificationResponse, SupplierProofUploadResponse
 from app.services.delivery_service import DeliveryService
+from app.services.payment_proof_service import PaymentProofService
 from app.utils.gemini_client import GeminiClient
 
 router = APIRouter(tags=["delivery"])
@@ -82,3 +83,40 @@ async def upload_supplier_proof(
         if "row-level security" in message.lower() or "rls" in message.lower():
             raise HTTPException(status_code=500, detail=message)
         raise HTTPException(status_code=500, detail="Failed to upload supplier proof")
+
+
+@router.post("/verify-payment-proof", response_model=PaymentProofVerificationResponse)
+async def verify_payment_proof(
+    paid_amount: float = Form(...),
+    account_number: str = Form(...),
+    ifsc_code: str = Form(...),
+    payment_reference: str = Form(...),
+    file: UploadFile = File(...),
+) -> PaymentProofVerificationResponse:
+    try:
+        if not file.filename:
+            raise HTTPException(status_code=400, detail="File must have a name")
+
+        file_bytes = await file.read()
+        if not file_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty")
+
+        service = PaymentProofService(gemini_client=GeminiClient())
+        issues = service.verify_payment_proof(
+            file_bytes=file_bytes,
+            filename=file.filename,
+            content_type=file.content_type,
+            expected_amount=paid_amount,
+            expected_account_number=account_number,
+            expected_ifsc_code=ifsc_code,
+            expected_payment_reference=payment_reference,
+        )
+        return PaymentProofVerificationResponse(verified=not issues, issues=issues)
+    except HTTPException:
+        raise
+    except AppError as exc:
+        logger.error(f"Payment proof verification failed: {exc.detail}", exc_info=True)
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+    except Exception as exc:
+        logger.error(f"Unexpected error in verify_payment_proof: {exc}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to verify payment proof")

@@ -34,8 +34,14 @@ class SupplierProofUploadResponse(BaseModel):
     public_url: str = Field(min_length=1)
 
 
+class PaymentProofVerificationResponse(BaseModel):
+    verified: bool
+    issues: list[str] = Field(default_factory=list)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
+    role_hint: str | None = None
 
 
 class ChatResponse(BaseModel):

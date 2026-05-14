@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { supabase } from "../lib/supabaseClient";
+import { getSession } from "../lib/auth";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
@@ -25,12 +27,18 @@ export default function Chatbot() {
     setLoading(true);
 
     try {
+      // Attach auth token when available so backend can identify supplier users
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token || null;
+      const localSession = getSession();
+
+      const headers = { "Content-Type": "application/json" };
+      if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
+
       const response = await fetch(`${API_BASE_URL}/chat`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ message: trimmed }),
+        headers,
+        body: JSON.stringify({ message: trimmed, role_hint: localSession?.role || null }),
       });
 
       if (!response.ok) {

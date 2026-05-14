@@ -2,14 +2,30 @@ import { supabase } from './supabaseClient';
 
 const SESSION_STORAGE_KEY = 'scm-session';
 
-const mapUser = (user, preferredRole) => {
+const readPersistedSession = () => {
+  try {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+
+    const storedUser = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    return storedUser ? JSON.parse(storedUser) : null;
+  } catch (error) {
+    void error;
+    return null;
+  }
+};
+
+const mapUser = (user, preferredRole, persistedUser) => {
   if (!user) {
     return null;
   }
 
+  const persistedRole = persistedUser?.id === user.id ? persistedUser.role : null;
   const resolvedRole =
     user.user_metadata?.role ||
     user.app_metadata?.role ||
+    persistedRole ||
     preferredRole ||
     'supplier';
 
@@ -35,21 +51,12 @@ const persistSession = (user) => {
 };
 
 export const getSession = () => {
-  try {
-    if (typeof window === 'undefined') {
-      return null;
-    }
-
-    const storedUser = window.localStorage.getItem(SESSION_STORAGE_KEY);
-    return storedUser ? JSON.parse(storedUser) : null;
-  } catch (error) {
-    void error;
-    return null;
-  }
+  return readPersistedSession();
 };
 
 export const hydrateSession = async () => {
   try {
+    const persistedUser = readPersistedSession();
     const {
       data: { session },
       error,
@@ -59,7 +66,7 @@ export const hydrateSession = async () => {
       throw error;
     }
 
-    const user = mapUser(session?.user || null);
+    const user = mapUser(session?.user || null, persistedUser?.role, persistedUser);
     persistSession(user);
     return user;
   } catch (error) {
@@ -70,7 +77,8 @@ export const hydrateSession = async () => {
 
 export const onSessionChange = (callback) =>
   supabase.auth.onAuthStateChange((_event, session) => {
-    const user = mapUser(session?.user || null);
+    const persistedUser = readPersistedSession();
+    const user = mapUser(session?.user || null, persistedUser?.role, persistedUser);
     persistSession(user);
     callback(user);
   });

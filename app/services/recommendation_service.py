@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 
+from app.core.exceptions import AIServiceError
 from app.db.supabase_client import SupabaseRepository
 from app.models.schemas import SupplierRecommendationItem, SupplierRecommendationRequest
 from app.utils.gemini_client import GeminiClient
@@ -59,14 +60,23 @@ class RecommendationService:
                 }
             )
 
-        ranked = self.gemini_client.recommend_suppliers(
-            product_name=payload.product_name,
-            quantity=payload.quantity,
-            category=payload.category,
-            requirements=payload.requirements,
-            suppliers=candidates,
-            top_k=payload.top_k,
-        )
+        try:
+            ranked = self.gemini_client.recommend_suppliers(
+                product_name=payload.product_name,
+                quantity=payload.quantity,
+                category=payload.category,
+                requirements=payload.requirements,
+                suppliers=candidates,
+                top_k=payload.top_k,
+            )
+        except AIServiceError:
+            ranked = self._fallback_recommendations(
+                product_name=payload.product_name,
+                category=payload.category,
+                requirements=payload.requirements,
+                suppliers=candidates,
+                top_k=payload.top_k,
+            )
 
         recommendations: list[SupplierRecommendationItem] = []
         seen_ids: set[str] = set()
@@ -184,3 +194,63 @@ class RecommendationService:
             return f"{base_reason} Admin rating: {average_rating}/5 from {review_count} review(s). {summary}".strip()
 
         return base_reason
+
+    @staticmethod
+    def _fallback_recommendations(
+        product_name: str,
+        category: str,
+        requirements: str,
+        suppliers: list[dict],
+        top_k: int,
+    ) -> list[dict]:
+        search_terms = RecommendationService._tokenize(" ".join([product_name, category, requirements]))
+        ranked: list[dict] = []
+
+        for supplier in suppliers:
+            searchable_fields = [
+                supplier.get("supplier_name", ""),
+                supplier.get("category", ""),
+                supplier.get("status", ""),
+                supplier.get("contact", ""),
+                supplier.get("review_summary", ""),
+                json.dumps(supplier.get("details", {})),
+            ]
+            searchable_text = " ".join(str(value) for value in searchable_fields)
+            searchable_lower = searchable_text.lower()
+
+            keyword_hits = sum(1 for term in search_terms if term in searchable_lower)
+            average_rating = float(supplier.get("average_rating", 0) or 0)
+            review_count = int(supplier.get("review_count", 0) or 0)
+            is_active = str(supplier.get("status", "")).strip().lower() == "active"
+
+            score = 40
+            score += min(keyword_hits * 12, 36)
+            score += min(int(round(average_rating * 6)), 30)
+            score += min(review_count * 2, 10)
+            if is_active:
+                score += 8
+
+            reason_parts = []
+            if keyword_hits:
+                reason_parts.append("Matches the requested product or category keywords.")
+            if is_active:
+                reason_parts.append("Supplier is currently marked active.")
+            if review_count and average_rating:
+                reason_parts.append(f"Admin reviews average {average_rating}/5.")
+            if not reason_parts:
+                reason_parts.append("Recommended using local matching because the AI ranking service is unavailable.")
+
+            ranked.append(
+                {
+                    "candidate_id": supplier.get("candidate_id"),
+                    "score": max(0, min(100, score)),
+                    "reason": " ".join(reason_parts),
+                }
+            )
+
+        ranked.sort(key=lambda item: item.get("score", 0), reverse=True)
+        return ranked[:top_k]
+
+    @staticmethod
+    def _tokenize(raw_text: str) -> list[str]:
+        return [token for token in "".join(ch.lower() if ch.isalnum() else " " for ch in raw_text).split() if len(token) > 2]

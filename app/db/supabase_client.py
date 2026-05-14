@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from dataclasses import dataclass
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -13,6 +14,26 @@ from supabase import Client, create_client
 
 from app.core.exceptions import AppError
 from app.core.config import get_settings
+
+CHAT_SUPPLIER_TABLES = (
+    "invoices",
+    "delivery_records",
+    "disputes",
+    "onboarding_docs",
+    "support_tickets",
+)
+
+
+@dataclass(frozen=True)
+class ChatAccessContext:
+    user_id: str
+    role: str
+    supplier_id: str | None = None
+    supplier: dict[str, Any] | None = None
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == "admin"
 
 
 class SupabaseRepository:
@@ -221,6 +242,154 @@ class SupabaseRepository:
 
         return context
 
+    def get_chat_access_context(self, user_id: str) -> ChatAccessContext:
+        try:
+            role = self.get_user_role(user_id)
+        except AppError:
+            if self.has_supplier_invoice_submission(user_id):
+                return ChatAccessContext(user_id=user_id, role="supplier")
+            return ChatAccessContext(user_id=user_id, role="restricted")
+
+        if role == "admin":
+            return ChatAccessContext(user_id=user_id, role=role)
+
+        if role != "supplier":
+            return ChatAccessContext(user_id=user_id, role="restricted")
+
+        supplier = self.get_supplier_by_user_id(user_id)
+        if not supplier:
+            if self.has_supplier_invoice_submission(user_id):
+                return ChatAccessContext(user_id=user_id, role="supplier")
+            return ChatAccessContext(user_id=user_id, role="restricted")
+
+        supplier_id = supplier.get("id")
+        if not supplier_id:
+            if self.has_supplier_invoice_submission(user_id):
+                return ChatAccessContext(user_id=user_id, role="supplier", supplier=supplier)
+            return ChatAccessContext(user_id=user_id, role="restricted")
+
+        return ChatAccessContext(
+            user_id=user_id,
+            role=role,
+            supplier_id=str(supplier_id),
+            supplier=supplier,
+        )
+
+    def get_user_role(self, user_id: str) -> str:
+        try:
+            response = (
+                self.client.table("user_roles")
+                .select("role")
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+        except APIError as exc:
+            raise AppError(detail="Could not verify user role.", status_code=403) from exc
+
+        role = str((response.data or [{}])[0].get("role") or "").strip().lower()
+        if role in {"admin", "supplier"}:
+            return role
+
+        try:
+            supplier_resp = self.client.table("suppliers").select("id").eq("user_id", user_id).limit(1).execute()
+            if supplier_resp.data:
+                return "supplier"
+        except APIError:
+            pass
+
+        raise AppError(detail="Your account does not have a valid chatbot role.", status_code=403)
+
+    def get_supplier_by_user_id(self, user_id: str) -> dict | None:
+        try:
+            response = (
+                self.client.table("suppliers")
+                .select("*")
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+        except APIError as exc:
+            raise AppError(detail="Could not load supplier profile.", status_code=403) from exc
+        return response.data[0] if response.data else None
+
+    def has_supplier_invoice_submission(self, user_id: str) -> bool:
+        try:
+            response = (
+                self.client.table("support_tickets")
+                .select("id")
+                .eq("user_id", user_id)
+                .eq("intent", "supplier_invoice_submission")
+                .limit(1)
+                .execute()
+            )
+        except APIError:
+            return False
+        return bool(response.data)
+
+    def get_authorized_chat_context(self, access: ChatAccessContext, limit: int = 50) -> dict[str, Any]:
+        if access.is_admin:
+            return self._get_admin_chat_context(limit=limit)
+        if access.role == "supplier":
+            return self._get_supplier_chat_context(access=access, limit=limit)
+        return {
+            "_access": {
+                "role": "restricted",
+                "scope": "no access",
+            }
+        }
+
+    def _get_admin_chat_context(self, limit: int) -> dict[str, Any]:
+        context: dict[str, Any] = {
+            "_access": {
+                "role": "admin",
+                "scope": "all supplier records",
+            }
+        }
+        table_errors: dict[str, str] = {}
+
+        for table_name in CHAT_SUPPLIER_TABLES:
+            try:
+                response = self.client.table(table_name).select("*").limit(limit).execute()
+                context[table_name] = response.data or []
+            except APIError as exc:
+                table_errors[table_name] = str(exc)
+
+        if table_errors:
+            context["_table_errors"] = table_errors
+        return context
+
+    def _get_supplier_chat_context(self, access: ChatAccessContext, limit: int) -> dict[str, Any]:
+        context: dict[str, Any] = {
+            "_access": {
+                "role": "supplier",
+                "scope": "current supplier records only",
+                "supplier_id": access.supplier_id,
+                "user_id": access.user_id,
+            },
+            "suppliers": [access.supplier] if access.supplier else [],
+        }
+        table_errors: dict[str, str] = {}
+
+        for table_name in CHAT_SUPPLIER_TABLES:
+            try:
+                query = self.client.table(table_name).select("*")
+                if table_name == "support_tickets":
+                    query = query.eq("user_id", access.user_id)
+                elif access.supplier_id:
+                    query = query.eq("supplier_id", access.supplier_id)
+                else:
+                    context[table_name] = []
+                    continue
+                response = query.limit(limit).execute()
+                context[table_name] = response.data or []
+            except APIError as exc:
+                table_errors[table_name] = str(exc)
+
+        if table_errors:
+            context["_table_errors"] = table_errors
+        return context
+
     def get_suppliers(self, limit: int = 50) -> list[dict]:
         response = self.client.table("suppliers").select("*").limit(limit).execute()
         return response.data or []
@@ -303,5 +472,26 @@ def get_supabase_client() -> Client:
     return create_client(settings.supabase_url, settings.supabase_key)
 
 
+def get_supabase_service_client() -> Client:
+    settings = get_settings()
+    key = (settings.supabase_service_role_key or "").strip() or settings.supabase_key
+    return create_client(settings.supabase_url, key)
+
+
+def get_supabase_user_client(access_token: str) -> Client:
+    settings = get_settings()
+    client = create_client(settings.supabase_url, settings.supabase_key)
+    client.postgrest.auth(access_token)
+    return client
+
+
 def get_supabase_repository() -> SupabaseRepository:
     return SupabaseRepository(get_supabase_client())
+
+
+def get_supabase_service_repository() -> SupabaseRepository:
+    return SupabaseRepository(get_supabase_service_client())
+
+
+def get_supabase_chat_repository(access_token: str) -> SupabaseRepository:
+    return SupabaseRepository(get_supabase_user_client(access_token))

@@ -1,22 +1,26 @@
 :root {
   font-family: "Source Sans 3", sans-serif;
   color: #0f172a;
-  background:
-    radial-gradient(circle at top left, rgba(34, 197, 94, 0.16), transparent 30%),
-    radial-gradient(circle at top right, rgba(14, 165, 233, 0.14), transparent 26%),
-    linear-gradient(180deg, #f8fafc, #eef2ff 58%, #f8fafc);
-  --page-bg: #f4f7fb;
-  --panel: rgba(255, 255, 255, 0.86);
-  --panel-strong: rgba(255, 255, 255, 0.96);
-  --border: rgba(148, 163, 184, 0.22);
-  --border-strong: rgba(15, 23, 42, 0.09);
-  --accent: #0f766e;
-  --accent-deep: #134e4a;
-  --accent-soft: #ccfbf1;
+  /* neutral, light background to keep the site white-focused */
+  background: linear-gradient(180deg, #ffffff, #fbfbfc);
+  --page-bg: #ffffff;
+  --panel: rgba(255, 255, 255, 0.98);
+  --panel-strong: rgba(255, 255, 255, 1);
+  --border: rgba(148, 163, 184, 0.12);
+  --border-strong: rgba(15, 23, 42, 0.06);
+  /* brand accents: orange from the logo, soft tint for highlights */
+  --accent: #ff7a18; /* bright orange */
+  --accent-deep: #b24d14; /* darker orange, not red */
+  --accent-soft: rgba(255, 122, 24, 0.06);
+  /* purple primary palette for main UI accents */
+  --primary: #4b2bd4;
+  --primary-deep: #2e1a75;
+  --primary-soft: rgba(75, 43, 212, 0.06);
+  --primary-shadow: rgba(75, 43, 212, 0.12);
   --text: #0f172a;
   --text-muted: #64748b;
-  --shadow: 0 28px 80px rgba(15, 23, 42, 0.12);
-  --shadow-soft: 0 14px 40px rgba(15, 23, 42, 0.08);
+  --shadow: 0 28px 80px rgba(15, 23, 42, 0.08);
+  --shadow-soft: 0 14px 40px rgba(15, 23, 42, 0.06);
 }
 
 * {
@@ -254,8 +258,8 @@ button {
 .chat-form input:focus,
 .upload-input input:focus,
 .upload-input select:focus {
-  border-color: rgba(15, 118, 110, 0.45);
-  box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12);
+  border-color: rgba(75, 43, 212, 0.45);
+  box-shadow: 0 0 0 4px rgba(75, 43, 212, 0.12);
 }
 
 .upload-input textarea {
@@ -269,8 +273,8 @@ button {
 }
 
 .upload-input textarea:focus {
-  border-color: rgba(15, 118, 110, 0.45);
-  box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12);
+  border-color: rgba(75, 43, 212, 0.45);
+  box-shadow: 0 0 0 4px rgba(75, 43, 212, 0.12);
 }
 
 textarea {
@@ -316,8 +320,8 @@ textarea {
   padding: 0.95rem 1.25rem;
   color: white;
   font-weight: 800;
-  background: linear-gradient(135deg, #0f766e, #14b8a6);
-  box-shadow: 0 14px 24px rgba(15, 118, 110, 0.2);
+  background: linear-gradient(135deg, #4b2bd4, #8a6ef7);
+  box-shadow: 0 14px 24px rgba(75, 43, 212, 0.18);
 }
 
 .primary-action:disabled,
@@ -366,6 +370,36 @@ textarea {
   font-size: 2rem;
 }
 
+.brand-logo {
+  height: 56px;
+  display: block;
+  margin-bottom: 0.6rem;
+}
+
+.auth-logo {
+  height: 72px;
+  margin: 0 0 0.8rem 0;
+}
+
+.brand-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 900;
+  color: var(--primary-deep);
+  letter-spacing: 0.02em;
+}
+
+.auth-brand-title {
+  font-size: 2rem;
+  margin-top: 0.25rem;
+}
+
 .sidebar-brand p:last-child {
   margin-bottom: 0;
 }
@@ -385,9 +419,9 @@ textarea {
 }
 
 .nav-item.active {
-  background: var(--accent-soft);
-  color: var(--accent-deep);
-  border-color: rgba(15, 118, 110, 0.15);
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  border-color: rgba(75, 43, 212, 0.12);
 }
 
 .sidebar-logout {
@@ -416,8 +450,8 @@ textarea {
   align-self: center;
   padding: 0.85rem 1rem;
   border-radius: 999px;
-  background: rgba(15, 118, 110, 0.08);
-  color: var(--accent-deep);
+  background: var(--primary-soft);
+  color: var(--primary-deep);
   font-weight: 700;
 }
 
@@ -449,7 +483,7 @@ textarea {
 .stat-card strong {
   margin-top: 0.8rem;
   font-size: 2rem;
-  color: var(--accent-deep);
+  color: var(--primary-deep);
 }
 
 .dashboard-panels,
@@ -469,7 +503,7 @@ textarea {
 }
 
 .accent-card {
-  background: linear-gradient(160deg, rgba(15, 118, 110, 0.08), rgba(255, 255, 255, 0.92));
+  background: linear-gradient(160deg, var(--primary-soft), rgba(255, 255, 255, 0.92));
 }
 
 .insight-list {
@@ -542,7 +576,7 @@ textarea {
 
 .bubble.user {
   justify-self: end;
-  background: linear-gradient(135deg, rgba(15, 118, 110, 0.14), rgba(20, 184, 166, 0.18));
+  background: linear-gradient(135deg, rgba(75, 43, 212, 0.14), rgba(138, 110, 247, 0.18));
 }
 
 .bubble.loading {
@@ -733,7 +767,7 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background: rgba(15, 118, 110, 0.03);
+  background: rgba(75, 43, 212, 0.03);
 }
 
 .empty-table,
@@ -785,8 +819,8 @@ tbody tr:hover {
   align-items: center;
   padding: 0.35rem 0.7rem;
   border-radius: 999px;
-  background: rgba(15, 118, 110, 0.1);
-  color: var(--accent-deep);
+  background: var(--primary-soft);
+  color: var(--primary-deep);
   font-size: 0.86rem;
   font-weight: 700;
   text-transform: capitalize;
@@ -891,6 +925,19 @@ tbody tr:hover {
   text-wrap: balance;
 }
 
+.supplier-brand-header {
+  margin-bottom: 1rem;
+}
+
+.supplier-brand-logo {
+  height: 64px;
+  margin-bottom: 0;
+}
+
+.supplier-brand-title {
+  font-size: 1.9rem;
+}
+
 .supplier-command__lede {
   max-width: 56ch;
   font-size: 1.02rem;
@@ -979,7 +1026,7 @@ tbody tr:hover {
   min-height: 58px;
   padding: 0 1.1rem;
   border-radius: 999px;
-  border: 1px solid rgba(15, 118, 110, 0.14);
+  border: 1px solid rgba(75, 43, 212, 0.14);
   background: rgba(255, 255, 255, 0.74);
   box-shadow: 0 14px 24px rgba(15, 23, 42, 0.05);
 }
@@ -1053,8 +1100,8 @@ tbody tr:hover {
 .supplier-form-grid select:focus,
 .supplier-form-grid textarea:focus {
   outline: none;
-  border-color: rgba(15, 118, 110, 0.34);
-  box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.08);
+  border-color: rgba(75, 43, 212, 0.34);
+  box-shadow: 0 0 0 4px rgba(75, 43, 212, 0.08);
   transform: translateY(-1px);
 }
 
@@ -1115,7 +1162,7 @@ tbody tr:hover {
 }
 
 .supplier-request-chip.active {
-  border-color: rgba(15, 118, 110, 0.25);
+  border-color: rgba(75, 43, 212, 0.25);
   background: linear-gradient(135deg, rgba(204, 251, 241, 0.9), rgba(239, 246, 255, 0.94));
   box-shadow: 0 18px 34px rgba(15, 23, 42, 0.08);
 }
@@ -1153,7 +1200,7 @@ tbody tr:hover {
   padding: 1rem 1.05rem;
   border-radius: 22px;
   background: linear-gradient(135deg, rgba(204, 251, 241, 0.72), rgba(239, 246, 255, 0.94));
-  border: 1px solid rgba(15, 118, 110, 0.12);
+  border: 1px solid rgba(75, 43, 212, 0.12);
 }
 
 .supplier-deal-banner span {
@@ -1287,7 +1334,7 @@ tbody tr:hover {
 }
 
 .admin-invoice-chip.active {
-  border-color: rgba(15, 118, 110, 0.24);
+  border-color: rgba(75, 43, 212, 0.24);
   background: linear-gradient(135deg, rgba(204, 251, 241, 0.88), rgba(239, 246, 255, 0.94));
 }
 

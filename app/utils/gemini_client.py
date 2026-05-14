@@ -288,6 +288,41 @@ class GeminiClient:
             logger.error(f"Unexpected error generating supplier invoice draft: {exc}", exc_info=True)
             raise AIServiceError("An unexpected error occurred while generating the invoice draft.") from exc
 
+    def extract_document_text(self, file_bytes: bytes, filename: str, content_type: str | None) -> str:
+        mime_type = content_type or self._guess_mime_type(filename)
+        prompt = (
+            "Extract all readable text from this payment receipt image or document. "
+            "Return only the plain text you can read from the file. "
+            "Do not summarize. Do not add explanations."
+        )
+        try:
+            logger.info("Extracting document text from %s (mime_type: %s, size: %s bytes)", filename, mime_type, len(file_bytes))
+            request_content = self._build_delivery_request(file_bytes, filename, mime_type, prompt)
+            response = self._generate_content(request_content)
+            extracted_text = self._get_response_text(response)
+            if not extracted_text:
+                raise AIServiceError("The uploaded file did not contain readable payment text.")
+            return extracted_text
+        except google_exceptions.PermissionDenied as exc:
+            logger.error("Gemini API permission denied while extracting document text")
+            raise AIServiceError(
+                "Gemini access was denied for the configured project. Check the API key and project access."
+            ) from exc
+        except google_exceptions.InvalidArgument as exc:
+            logger.error("Invalid argument to Gemini API while extracting document text: %s", exc)
+            raise AIServiceError("The uploaded file format is not supported by the AI service.") from exc
+        except google_exceptions.ResourceExhausted as exc:
+            logger.error("Gemini quota exceeded while extracting document text")
+            raise AIServiceError("AI service is temporarily unavailable due to high demand. Please try again later.") from exc
+        except google_exceptions.GoogleAPICallError as exc:
+            logger.error("Gemini API error while extracting document text: %s", exc)
+            raise AIServiceError("Gemini service temporarily unavailable. Please try again.") from exc
+        except AIServiceError:
+            raise
+        except Exception as exc:
+            logger.error("Unexpected error extracting document text: %s", exc, exc_info=True)
+            raise AIServiceError("An unexpected error occurred while reading the uploaded payment proof.") from exc
+
     @staticmethod
     def _extract_json(raw_text: str) -> dict[str, Any]:
         cleaned = raw_text.strip()
